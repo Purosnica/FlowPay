@@ -2,6 +2,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { GraphQLValidationError } from '@/lib/errors/graphql-errors';
 import { decimalToNumber, roundMoney } from './decimal-utils';
 import { finDiaEnZona } from '@/lib/utils/timezone';
+import { registrarAuditoria } from './auditoria-service';
+import { sincronizarEstadoPorSaldo } from './estado-prestamo-service';
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 
@@ -32,6 +34,101 @@ export async function registrarMovimientoFinanciero(
       metadata: input.metadata ? JSON.stringify(input.metadata) : null,
     },
   });
+}
+
+export async function ajustarSaldoPrestamo(
+  tx: Prisma.TransactionClient,
+  input: {
+    idprestamo: number;
+    saldoNuevo: number;
+    motivo: string;
+    idusuario: number;
+  },
+): Promise<{ saldoAnterior: number; saldoNuevo: number }> {
+  const prestamo = await tx.tbl_prestamo.findUnique({
+    where: { idprestamo: input.idprestamo },
+    select: {
+      idprestamo: true,
+      idmandante: true,
+      idcliente: true,
+      moneda: true,
+      saldoTotal: true,
+      version: true,
+      deletedAt: true,
+    },
+  });
+  if (!prestamo || prestamo.deletedAt) {
+    throw new GraphQLValidationError('Préstamo no encontrado.');
+  }
+
+  const saldoAnterior = roundMoney(decimalToNumber(prestamo.saldoTotal));
+  const saldoLedger = await calcularSaldoLedger(tx, input.idprestamo);
+  if (saldoLedger !== saldoAnterior) {
+    throw new GraphQLValidationError(
+      'El saldo del préstamo no coincide con su historial financiero. Debe revisarse antes de ajustarlo.',
+    );
+  }
+  const saldoNuevo = roundMoney(input.saldoNuevo);
+  const impactoSaldo = roundMoney(saldoNuevo - saldoAnterior);
+  if (impactoSaldo === 0) {
+    throw new GraphQLValidationError('El saldo nuevo debe ser distinto al saldo actual.');
+  }
+
+  // Serializa el ajuste con pagos y otros cambios que usan el mismo control optimista.
+  const actualizado = await tx.tbl_prestamo.updateMany({
+    where: {
+      idprestamo: input.idprestamo,
+      version: prestamo.version,
+      deletedAt: null,
+    },
+    data: { version: { increment: 1 } },
+  });
+  if (actualizado.count !== 1) {
+    throw new GraphQLValidationError(
+      'El préstamo cambió durante el ajuste. Recargue e intente de nuevo.',
+    );
+  }
+
+  await registrarMovimientoFinanciero(tx, {
+    idmandante: prestamo.idmandante,
+    idprestamo: prestamo.idprestamo,
+    idcliente: prestamo.idcliente,
+    tipoMovimiento: impactoSaldo > 0 ? 'AJUSTE_DEBITO' : 'AJUSTE_CREDITO',
+    monto: Math.abs(impactoSaldo),
+    moneda: prestamo.moneda,
+    impactoSaldo,
+    saldoAnterior,
+    fechaOperacion: new Date(),
+    creadoPor: input.idusuario,
+    motivo: input.motivo,
+    metadata: { origen: 'ajuste_manual', saldoNuevo },
+  });
+
+  await tx.tbl_prestamo.update({
+    where: { idprestamo: input.idprestamo },
+    data: { saldoTotal: saldoNuevo },
+  });
+
+  await sincronizarEstadoPorSaldo(
+    tx,
+    input.idprestamo,
+    input.idusuario,
+    'Estado actualizado por ajuste manual de saldo',
+  );
+  await registrarAuditoria(tx, {
+    idusuario: input.idusuario,
+    entidad: 'prestamo',
+    entidadId: input.idprestamo,
+    accion: 'ajuste_saldo',
+    detalle: JSON.stringify({
+      saldoAnterior,
+      saldoNuevo,
+      impactoSaldo,
+      motivo: input.motivo,
+    }),
+  });
+
+  return { saldoAnterior, saldoNuevo };
 }
 
 export async function obtenerSaldoAlCorte(

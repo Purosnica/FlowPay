@@ -172,6 +172,7 @@ export async function sincronizarEstadoPorSaldo(
   db: Tx,
   idprestamo: number,
   idusuario?: number | null,
+  motivo?: string,
 ): Promise<void> {
   const prestamo = await db.tbl_prestamo.findUnique({
     where: { idprestamo },
@@ -187,7 +188,7 @@ export async function sincronizarEstadoPorSaldo(
       idprestamo,
       estadoNuevo: 'Cancelado',
       idusuario,
-      motivo: 'Saldo liquidado',
+      motivo: motivo ?? 'Saldo liquidado',
       forzar: true,
     });
     return;
@@ -200,7 +201,7 @@ export async function sincronizarEstadoPorSaldo(
       idprestamo,
       estadoNuevo: nuevo,
       idusuario,
-      motivo: 'Reversión de pago',
+      motivo: motivo ?? 'Reversión de pago',
       forzar: true,
     });
   }

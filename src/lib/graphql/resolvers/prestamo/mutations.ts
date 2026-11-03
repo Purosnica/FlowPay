@@ -15,6 +15,7 @@ import {
   transicionarEstadoPrestamo,
 } from "@/lib/cobranza/estado-prestamo-service";
 import { registrarPrestamoManual } from "@/lib/cobranza/registrar-prestamo-service";
+import { ajustarSaldoPrestamo } from "@/lib/cobranza/ledger-financiero-service";
 import { parseReferenciasPrestamo } from "@/lib/cobranza/parse-referencias-prestamo";
 import { IdPositiveSchema } from "@/lib/validators/graphql-args";
 import { z } from "zod";
@@ -56,6 +57,12 @@ const AsignarGestorPorReferenciasSchema = z.object({
   motivo: MotivoOpcionalSchema,
 });
 
+const AjustarSaldoPrestamoSchema = z.object({
+  idprestamo: IdPositiveSchema,
+  saldoNuevo: z.number().finite().min(0).max(999999999999.99),
+  motivo: z.string().trim().min(5, 'Explique el motivo del ajuste.').max(500),
+});
+
 builder.mutationField("createPrestamo", (t) =>
   t.prismaField({
     type: Prestamo,
@@ -73,6 +80,44 @@ builder.mutationField("createPrestamo", (t) =>
       return ctx.prisma.tbl_prestamo.findUniqueOrThrow({
         ...(query as Record<string, unknown>),
         where: { idprestamo },
+      }) as never;
+    },
+  }),
+);
+
+builder.mutationField('ajustarSaldoPrestamo', (t) =>
+  t.prismaField({
+    type: Prestamo,
+    args: {
+      idprestamo: t.arg.int({ required: true }),
+      saldoNuevo: t.arg.float({ required: true }),
+      motivo: t.arg.string({ required: true }),
+    },
+    resolve: async (query, _parent, args, ctx: GraphQLContext) => {
+      await requerirPermiso(ctx.usuario?.idusuario, PERMISO.CARTERA_WRITE);
+      if (!ctx.usuario) {
+        throw new GraphQLValidationError('Debes estar autenticado.');
+      }
+      const data = AjustarSaldoPrestamoSchema.parse(args);
+      const prestamo = await ctx.prisma.tbl_prestamo.findUnique({
+        where: { idprestamo: data.idprestamo },
+        select: { idmandante: true, deletedAt: true },
+      });
+      if (!prestamo || prestamo.deletedAt) {
+        throw new GraphQLValidationError('Préstamo no encontrado.');
+      }
+      await requerirAccesoMandante(ctx.usuario.idusuario, prestamo.idmandante);
+      await ctx.prisma.$transaction((tx) =>
+        ajustarSaldoPrestamo(tx, {
+          idprestamo: data.idprestamo,
+          saldoNuevo: data.saldoNuevo,
+          motivo: data.motivo,
+          idusuario: ctx.usuario!.idusuario,
+        }),
+      );
+      return ctx.prisma.tbl_prestamo.findUniqueOrThrow({
+        ...(query as Record<string, unknown>),
+        where: { idprestamo: data.idprestamo },
       }) as never;
     },
   }),

@@ -42,6 +42,7 @@ import {
   CREATE_GESTION,
   CREATE_ACUERDO,
   CREATE_PAGO,
+  AJUSTAR_SALDO_PRESTAMO,
   UPDATE_PAGO,
   ANULAR_PAGO,
   MARCAR_PAGO_APLICADO,
@@ -82,6 +83,9 @@ export default function PrestamoDetailPage({ params }: PageProps) {
   const [activeTab, setActiveTab] = useState('resumen');
   const [gestionModal, setGestionModal] = useState(false);
   const [pagoRapidoOpen, setPagoRapidoOpen] = useState(false);
+  const [ajusteSaldoOpen, setAjusteSaldoOpen] = useState(false);
+  const [saldoNuevoInput, setSaldoNuevoInput] = useState('');
+  const [motivoAjusteSaldo, setMotivoAjusteSaldo] = useState('');
   const [notaPrefill, setNotaPrefill] = useState('');
   const [ultimoPagoId, setUltimoPagoId] = useState<number | null>(null);
   const [pagoFormKey, setPagoFormKey] = useState(0);
@@ -206,6 +210,16 @@ export default function PrestamoDetailPage({ params }: PageProps) {
   const aplicadoMutation = useGraphQLMutation(MARCAR_PAGO_APLICADO, {
     successMessage: 'Pago marcado como aplicado correctamente',
     onSuccess: invalidate,
+  });
+
+  const ajusteSaldoMutation = useGraphQLMutation(AJUSTAR_SALDO_PRESTAMO, {
+    successMessage: 'Saldo del préstamo actualizado correctamente',
+    onSuccess: () => {
+      invalidate();
+      setAjusteSaldoOpen(false);
+      setSaldoNuevoInput('');
+      setMotivoAjusteSaldo('');
+    },
   });
 
   const pagoColumns: ColumnDef<Pago>[] = [
@@ -383,6 +397,19 @@ export default function PrestamoDetailPage({ params }: PageProps) {
             {prestamo.gestionActiva !== false && (
               <ContactoRapidoAcciones idprestamo={idprestamo} telefono={celularCliente} />
             )}
+            <PermissionGate permiso={PERMISO.CARTERA_WRITE}>
+              <Button
+                variant="outline"
+                className="field-touch-target"
+                data-ux-id="prestamo-ajustar-saldo"
+                onClick={() => {
+                  setSaldoNuevoInput(String(prestamo.saldoTotal));
+                  setAjusteSaldoOpen(true);
+                }}
+              >
+                Ajustar saldo
+              </Button>
+            </PermissionGate>
             <PermissionGate permiso={PERMISO.PAGO_WRITE}>
               <Button
                 className="field-touch-target"
@@ -754,6 +781,83 @@ export default function PrestamoDetailPage({ params }: PageProps) {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Modal
+        isOpen={ajusteSaldoOpen}
+        onClose={() => setAjusteSaldoOpen(false)}
+        title="Ajustar saldo adeudado"
+        size="md"
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const saldoNuevo = Number(saldoNuevoInput);
+            if (!Number.isFinite(saldoNuevo) || saldoNuevo < 0 || motivoAjusteSaldo.trim().length < 5) {
+              return;
+            }
+            ajusteSaldoMutation.mutate({
+              idprestamo,
+              saldoNuevo,
+              motivo: motivoAjusteSaldo.trim(),
+            });
+          }}
+        >
+          <div className="rounded-lg bg-gray-2 p-3 text-sm dark:bg-dark-2">
+            <span className="text-gray-6">Saldo actual: </span>
+            <strong>{formatearMoneda(prestamo.saldoTotal, prestamo.moneda)}</strong>
+          </div>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Nuevo saldo adeudado ({prestamo.moneda})</span>
+            <input
+              type="number"
+              min="0"
+              max="999999999999.99"
+              step="0.01"
+              required
+              value={saldoNuevoInput}
+              onChange={(event) => setSaldoNuevoInput(event.target.value)}
+              className="w-full rounded-lg border border-stroke bg-white px-3 py-2 text-dark outline-none focus:border-primary dark:border-dark-3 dark:bg-dark-2 dark:text-white"
+            />
+          </label>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>Motivo del ajuste</span>
+            <textarea
+              required
+              minLength={5}
+              maxLength={500}
+              rows={3}
+              value={motivoAjusteSaldo}
+              onChange={(event) => setMotivoAjusteSaldo(event.target.value)}
+              className="w-full rounded-lg border border-stroke bg-white px-3 py-2 text-dark outline-none focus:border-primary dark:border-dark-3 dark:bg-dark-2 dark:text-white"
+              placeholder="Indica por qué debe cambiar el saldo"
+            />
+          </label>
+          <p className="text-xs text-gray-6">
+            El ajuste quedará registrado en el historial financiero con el usuario y el motivo.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAjusteSaldoOpen(false)}
+              disabled={ajusteSaldoMutation.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                ajusteSaldoMutation.isPending ||
+                Number(saldoNuevoInput) === Number(prestamo.saldoTotal) ||
+                motivoAjusteSaldo.trim().length < 5
+              }
+            >
+              {ajusteSaldoMutation.isPending ? 'Guardando…' : 'Guardar ajuste'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         isOpen={gestionModal}

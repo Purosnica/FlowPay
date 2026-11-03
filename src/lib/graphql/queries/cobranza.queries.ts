@@ -2039,6 +2039,16 @@ export const TRANSICIONAR_ESTADO_PRESTAMO = `
   }
 `;
 
+export const AJUSTAR_SALDO_PRESTAMO = `
+  mutation AjustarSaldoPrestamo($idprestamo: Int!, $saldoNuevo: Float!, $motivo: String!) {
+    ajustarSaldoPrestamo(idprestamo: $idprestamo, saldoNuevo: $saldoNuevo, motivo: $motivo) {
+      idprestamo
+      saldoTotal
+      estado
+    }
+  }
+`;
+
 export const GET_NOTIFICACIONES_OPERATIVAS = `
   query GetNotificacionesOperativas($limite: Int) {
     notificacionesOperativas(limite: $limite) {
