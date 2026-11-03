@@ -63,11 +63,6 @@ export async function ajustarSaldoPrestamo(
 
   const saldoAnterior = roundMoney(decimalToNumber(prestamo.saldoTotal));
   const saldoLedger = await calcularSaldoLedger(tx, input.idprestamo);
-  if (saldoLedger !== saldoAnterior) {
-    throw new GraphQLValidationError(
-      'El saldo del préstamo no coincide con su historial financiero. Debe revisarse antes de ajustarlo.',
-    );
-  }
   const saldoNuevo = roundMoney(input.saldoNuevo);
   const impactoSaldo = roundMoney(saldoNuevo - saldoAnterior);
   if (impactoSaldo === 0) {
@@ -87,6 +82,31 @@ export async function ajustarSaldoPrestamo(
     throw new GraphQLValidationError(
       'El préstamo cambió durante el ajuste. Recargue e intente de nuevo.',
     );
+  }
+
+  // Conciliar el saldo cargado contra el ledger antes de aplicar el ajuste.
+  // Mantiene la conciliacion y el cambio solicitado en el historial.
+  const diferenciaLedger = roundMoney(saldoAnterior - saldoLedger);
+  if (diferenciaLedger !== 0) {
+    await registrarMovimientoFinanciero(tx, {
+      idmandante: prestamo.idmandante,
+      idprestamo: prestamo.idprestamo,
+      idcliente: prestamo.idcliente,
+      tipoMovimiento: 'CORRECCION_MIGRACION',
+      monto: Math.abs(diferenciaLedger),
+      moneda: prestamo.moneda,
+      impactoSaldo: diferenciaLedger,
+      saldoAnterior: saldoLedger,
+      fechaOperacion: new Date(),
+      creadoPor: input.idusuario,
+      motivo: `Conciliacion previa al ajuste: ${input.motivo}`,
+      metadata: {
+        origen: 'ajuste_manual',
+        subtipo: 'conciliacion_saldo_cargado',
+        saldoPersistido: saldoAnterior,
+        saldoLedgerAnterior: saldoLedger,
+      },
+    });
   }
 
   await registrarMovimientoFinanciero(tx, {
