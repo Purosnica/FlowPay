@@ -15,6 +15,7 @@ interface ContactoRapidoAccionesProps {
   /** Mensaje opcional para WhatsApp. */
   mensajeWhatsApp?: string;
   className?: string;
+  buttonClassName?: string;
 }
 
 /**
@@ -26,6 +27,7 @@ export function ContactoRapidoAcciones({
   telefono,
   mensajeWhatsApp = '',
   className,
+  buttonClassName,
 }: ContactoRapidoAccionesProps) {
   const telHref = enlaceLlamadaTelefonica(telefono);
   const waHref = enlaceWhatsAppContacto(telefono, mensajeWhatsApp);
@@ -69,6 +71,7 @@ export function ContactoRapidoAcciones({
               type="button"
               size="sm"
               variant="outline"
+              className={buttonClassName}
               disabled={isPending}
               data-ux-id="contacto-llamar"
             >
@@ -88,6 +91,7 @@ export function ContactoRapidoAcciones({
               type="button"
               size="sm"
               variant="outline"
+              className={buttonClassName}
               disabled={isPending}
               data-ux-id="contacto-whatsapp"
             >

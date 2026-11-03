@@ -75,6 +75,9 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
+const CLASE_BOTON_ACCION_PRESTAMO =
+  'field-touch-target h-11 w-[120px] min-w-0 whitespace-nowrap px-2 text-xs';
+
 export default function PrestamoDetailPage({ params }: PageProps) {
   const { id } = use(params);
   const idprestamo = Number(id);
@@ -395,12 +398,16 @@ export default function PrestamoDetailPage({ params }: PageProps) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {prestamo.gestionActiva !== false && (
-              <ContactoRapidoAcciones idprestamo={idprestamo} telefono={celularCliente} />
+              <ContactoRapidoAcciones
+                idprestamo={idprestamo}
+                telefono={celularCliente}
+                buttonClassName={CLASE_BOTON_ACCION_PRESTAMO}
+              />
             )}
             <PermissionGate permiso={PERMISO.CARTERA_WRITE}>
               <Button
                 variant="outline"
-                className="field-touch-target"
+                className={CLASE_BOTON_ACCION_PRESTAMO}
                 data-ux-id="prestamo-ajustar-saldo"
                 onClick={() => {
                   setSaldoNuevoInput(String(prestamo.saldoTotal));
@@ -412,7 +419,7 @@ export default function PrestamoDetailPage({ params }: PageProps) {
             </PermissionGate>
             <PermissionGate permiso={PERMISO.PAGO_WRITE}>
               <Button
-                className="field-touch-target"
+                className={CLASE_BOTON_ACCION_PRESTAMO}
                 data-ux-id="prestamo-registrar-pago"
                 onClick={() => setPagoRapidoOpen(true)}
                 disabled={prestamo.gestionActiva === false && esCobrador}
@@ -423,7 +430,7 @@ export default function PrestamoDetailPage({ params }: PageProps) {
             <PermissionGate permiso={PERMISO.GESTION_WRITE}>
               <Button
                 variant="outline"
-                className="field-touch-target"
+                className={CLASE_BOTON_ACCION_PRESTAMO}
                 data-ux-id="prestamo-tipificar"
                 onClick={() => setGestionModal(true)}
                 disabled={prestamo.gestionActiva === false || horarioData?.verificarHorarioCobranza.permitido === false}

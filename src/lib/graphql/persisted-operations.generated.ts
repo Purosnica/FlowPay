@@ -12,6 +12,7 @@ export const PERSISTED_OPERATION_NAMES = [
   'ActualizarMetasMandante',
   'ActualizarMiPerfil',
   'AddTipificacionMandante',
+  'AjustarSaldoPrestamo',
   'AnularLiquidacion',
   'AnularPago',
   'AsignarGestorMasivo',
