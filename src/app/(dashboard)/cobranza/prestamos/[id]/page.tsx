@@ -318,7 +318,7 @@ export default function PrestamoDetailPage({ params }: PageProps) {
                     })
                   }
                 >
-                  {pago.aplicado ? 'Desmarcar' : 'Conciliar'}
+                  {pago.aplicado ? 'Revertir aplicación' : 'Aplicar'}
                 </Button>
               </PermissionGate>
             )}
@@ -933,8 +933,8 @@ export default function PrestamoDetailPage({ params }: PageProps) {
         {pagoEditando ? (
           <>
             <p className="mb-4 text-sm text-gray-500 dark:text-dark-6">
-              Solo se pueden editar pagos pendientes de conciliar. Si ya está conciliado,
-              desmárquelo primero.
+              Solo se pueden editar pagos pendientes de aplicar. Si ya está aplicado,
+              revierta la aplicación primero.
             </p>
             <PagoForm
               key={pagoEditando.idpago}
@@ -971,7 +971,7 @@ export default function PrestamoDetailPage({ params }: PageProps) {
         isOpen={pagoAnularId != null}
         onClose={() => setPagoAnularId(null)}
         title="Anular pago"
-        description="El pago quedará en estado Anulado. Si estaba conciliado, se revertirá del saldo del préstamo. Esta acción no se puede deshacer."
+        description="El pago quedará en estado Anulado. Si estaba aplicado, se revertirá del saldo del préstamo. Esta acción no se puede deshacer."
         confirmLabel="Anular pago"
         variant="danger"
         isLoading={anularPagoMutation.isPending}

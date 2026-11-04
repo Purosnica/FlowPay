@@ -285,7 +285,7 @@ builder.mutationField('updatePago', (t) =>
 
       if (pago.aplicado) {
         throw new GraphQLValidationError(
-          'No se puede editar un pago conciliado. Desmárquelo primero.',
+          'No se puede editar un pago aplicado. Revierta la aplicación primero.',
         );
       }
 
@@ -392,14 +392,6 @@ builder.mutationField('anularPago', (t) =>
 
       const pago = await ctx.prisma.tbl_pago.findUnique({
         where: { idpago },
-        include: {
-          liquidacionDetalles: {
-            select: {
-              iddetalle: true,
-              liquidacion: { select: { estado: true } },
-            },
-          },
-        },
       });
       if (!pago) {
         throw new GraphQLValidationError('Pago no encontrado.');

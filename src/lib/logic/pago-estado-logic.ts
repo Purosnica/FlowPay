@@ -28,7 +28,7 @@ export function etiquetaEstadoPago(estado: EstadoPago): string {
     case ESTADOS_PAGO.ANULADO:
       return 'Anulado';
     case ESTADOS_PAGO.CONCILIADO:
-      return 'Conciliado';
+      return 'Aplicado';
     default:
       return 'Pendiente';
   }

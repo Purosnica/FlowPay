@@ -93,6 +93,7 @@ import {
 } from '@/lib/logic/resultado-tipificacion-logic';
 import { mensajeAvanceOperativo } from '@/lib/logic/avance-operativo-feedback-logic';
 import type { AgendaSecuenciaItem, CodigoResultado } from '@/types/cobranza';
+import { assertPuedeAnularPago } from '@/lib/cobranza/pago-anulacion-service';
 
 function testTransicionesEstado(): void {
   assert.equal(puedeTransicionar('Vigente', 'Vencido'), true);
@@ -368,6 +369,7 @@ function testPagoEstadoLogic(): void {
     ESTADOS_PAGO.ANULADO
   );
   assert.equal(etiquetaEstadoPago(ESTADOS_PAGO.ANULADO), 'Anulado');
+  assert.equal(etiquetaEstadoPago(ESTADOS_PAGO.CONCILIADO), 'Aplicado');
   assert.equal(puedeEditarPago({ aplicado: false, deletedAt: null }), true);
   assert.equal(puedeEditarPago({ aplicado: true, deletedAt: null }), false);
   assert.equal(
@@ -388,8 +390,48 @@ function testPagoEstadoLogic(): void {
   );
 }
 
+function testAnulacionPagoEnBorradorLiquidacion(): void {
+  const pago = {
+    deletedAt: null,
+    liquidacionDetalles: [
+      {
+        idliquidacion: 1,
+        liquidacion: { estado: 'BORRADOR', deletedAt: null },
+      },
+    ],
+  };
+  assert.doesNotThrow(() => assertPuedeAnularPago(pago));
+  assert.throws(
+    () =>
+      assertPuedeAnularPago({
+        ...pago,
+        liquidacionDetalles: [
+          {
+            idliquidacion: 1,
+            liquidacion: { estado: 'EMITIDA', deletedAt: null },
+          },
+        ],
+      }),
+    /liquidación emitida o pagada/,
+  );
+  assert.throws(
+    () =>
+      assertPuedeAnularPago({
+        ...pago,
+        liquidacionDetalles: [
+          {
+            idliquidacion: 1,
+            liquidacion: { estado: 'PAGADA', deletedAt: null },
+          },
+        ],
+      }),
+    /liquidación emitida o pagada/,
+  );
+}
+
 testLiquidacionEstadoLogic();
 testPagoEstadoLogic();
+testAnulacionPagoEnBorradorLiquidacion();
 
 function testPagoWaterfallLogic(): void {
   const base = componentesDesdePrestamo({
