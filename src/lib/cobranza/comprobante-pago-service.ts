@@ -21,6 +21,7 @@ export interface ComprobantePagoData {
   folio: string;
   fechaPago: Date;
   fechaRegistro: Date;
+  anulado: boolean;
   monto: number;
   moneda: string;
   saldoAnterior: number;
@@ -45,7 +46,6 @@ export async function obtenerComprobantePago(
   const pago = await prisma.tbl_pago.findFirst({
     where: {
       idpago,
-      deletedAt: null,
       idmandante: mandanteFilter,
     },
     include: {
@@ -110,12 +110,15 @@ export async function obtenerComprobantePago(
     )
     .reduce((acc, p) => acc + decimalToNumber(p.monto), 0);
 
-  const { saldoAnterior, saldoNuevo } = calcularSaldosComprobante({
-    saldoActual: decimalToNumber(pago.prestamo.saldoTotal),
-    montoPago: decimalToNumber(pago.monto),
-    pagoAplicado: pago.aplicado,
-    montosPagosAplicadosPosteriores: montosPosteriores,
-  });
+  const saldoActual = decimalToNumber(pago.prestamo.saldoTotal);
+  const { saldoAnterior, saldoNuevo } = pago.deletedAt
+    ? { saldoAnterior: saldoActual, saldoNuevo: saldoActual }
+    : calcularSaldosComprobante({
+        saldoActual,
+        montoPago: decimalToNumber(pago.monto),
+        pagoAplicado: pago.aplicado,
+        montosPagosAplicadosPosteriores: montosPosteriores,
+      });
 
   const reciboUrl =
     pago.reciboUrl?.trim() || rutaComprobantePago(pago.idpago);
@@ -126,6 +129,7 @@ export async function obtenerComprobantePago(
     folio: pago.folio || folioComprobantePago(pago.idpago),
     fechaPago: pago.fechaPago,
     fechaRegistro: pago.createdAt,
+    anulado: pago.deletedAt != null,
     monto: roundMoney(decimalToNumber(pago.monto)),
     moneda: pago.moneda,
     saldoAnterior,

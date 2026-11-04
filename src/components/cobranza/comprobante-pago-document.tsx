@@ -80,12 +80,17 @@ export function ComprobantePagoDocument({
           </p>
           <div className="mt-2.5 inline-block border border-black px-2 py-0.5">
             <p className="text-[10px] font-bold uppercase tracking-widest">
-              Comprobante de pago
+              {c.anulado ? 'Registro de pago anulado' : 'Comprobante de pago'}
             </p>
           </div>
           <p className="mt-1.5 text-[11px] font-bold tracking-wide">
             {c.folio}
           </p>
+          {c.anulado ? (
+            <p className="mt-2 border-2 border-black px-2 py-1 text-[12px] font-black uppercase tracking-widest">
+              Anulado · Sin validez
+            </p>
+          ) : null}
         </header>
 
         <Guion />
@@ -125,34 +130,48 @@ export function ComprobantePagoDocument({
         <DobleLinea />
 
         {/* Montos — bloque principal */}
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[10px] uppercase tracking-wider text-neutral-600">
-              Saldo anterior
-            </span>
-            <span className="text-[12px] tabular-nums">
-              {formatearMoneda(c.saldoAnterior, moneda)}
-            </span>
-          </div>
-
-          <div className="rounded border-2 border-black bg-neutral-50 px-2 py-2 print:bg-white">
-            <p className="text-center text-[9px] font-bold uppercase tracking-[0.2em]">
-              Abono recibido
+        {c.anulado ? (
+          <div className="space-y-2 border-2 border-black px-2 py-3 text-center">
+            <p className="text-[10px] font-black uppercase tracking-widest">
+              Pago anulado
             </p>
-            <p className="mt-0.5 text-center text-[18px] font-black tabular-nums leading-none tracking-tight">
+            <p className="text-[16px] font-black tabular-nums">
               {formatearMoneda(c.monto, moneda)}
             </p>
+            <p className="text-[9px] leading-relaxed">
+              Este registro no representa un abono ni modifica el saldo.
+            </p>
           </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-wider text-neutral-600">
+                Saldo anterior
+              </span>
+              <span className="text-[12px] tabular-nums">
+                {formatearMoneda(c.saldoAnterior, moneda)}
+              </span>
+            </div>
 
-          <div className="flex items-baseline justify-between gap-2 border-t border-black pt-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">
-              Saldo nuevo
-            </span>
-            <span className="text-[14px] font-black tabular-nums">
-              {formatearMoneda(c.saldoNuevo, moneda)}
-            </span>
+            <div className="rounded border-2 border-black bg-neutral-50 px-2 py-2 print:bg-white">
+              <p className="text-center text-[9px] font-bold uppercase tracking-[0.2em]">
+                Abono recibido
+              </p>
+              <p className="mt-0.5 text-center text-[18px] font-black tabular-nums leading-none tracking-tight">
+                {formatearMoneda(c.monto, moneda)}
+              </p>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-2 border-t border-black pt-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider">
+                Saldo nuevo
+              </span>
+              <span className="text-[14px] font-black tabular-nums">
+                {formatearMoneda(c.saldoNuevo, moneda)}
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         <DobleLinea />
 
@@ -163,9 +182,9 @@ export function ComprobantePagoDocument({
         <Guion />
 
         <p className="text-center text-[9px] leading-relaxed text-neutral-600">
-          Conserve este comprobante
-          <br />
-          para su referencia.
+          {c.anulado
+            ? 'Registro histórico. No válido como comprobante de pago.'
+            : 'Conserve este comprobante para su referencia.'}
         </p>
         <p className="mt-1 text-center text-[8px] uppercase tracking-widest text-neutral-400">
           Emitido por FlowPay

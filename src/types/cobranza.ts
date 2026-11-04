@@ -269,6 +269,7 @@ export interface ComprobantePago {
   folio: string;
   fechaPago: string;
   fechaRegistro: string;
+  anulado: boolean;
   monto: number;
   moneda: string;
   saldoAnterior: number;

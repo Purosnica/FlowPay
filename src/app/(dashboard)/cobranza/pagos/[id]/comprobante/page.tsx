@@ -42,10 +42,10 @@ export default function ComprobantePagoPage({
       <div className="space-y-6">
         <div className="print:hidden">
           <PageHeader
-            title="Comprobante de pago"
+            title={comprobante?.anulado ? 'Pago anulado' : 'Comprobante de pago'}
             description={
               comprobante
-                ? `Folio ${comprobante.folio} · Préstamo ${comprobante.noPrestamo} · Formato térmica 80 mm`
+                ? `${comprobante.anulado ? 'Registro histórico anulado' : `Folio ${comprobante.folio}`} · Préstamo ${comprobante.noPrestamo}${comprobante.anulado ? '' : ' · Formato térmica 80 mm'}`
                 : 'Vista para impresora térmica'
             }
             actions={
@@ -59,10 +59,12 @@ export default function ComprobantePagoPage({
                         Ver préstamo
                       </Button>
                     </Link>
-                    <PostPagoAcciones
-                      comprobante={comprobante}
-                      imprimirInline
-                    />
+                    {!comprobante.anulado ? (
+                      <PostPagoAcciones
+                        comprobante={comprobante}
+                        imprimirInline
+                      />
+                    ) : null}
                   </>
                 ) : (
                   <Button

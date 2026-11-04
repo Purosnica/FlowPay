@@ -342,6 +342,7 @@ export const GET_COMPROBANTE_PAGO = `
       folio
       fechaPago
       fechaRegistro
+      anulado
       monto
       moneda
       saldoAnterior

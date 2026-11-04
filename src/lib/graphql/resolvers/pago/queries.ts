@@ -25,6 +25,7 @@ const ComprobantePagoType = builder
       folio: t.exposeString('folio', { nullable: true }),
       fechaPago: t.expose('fechaPago', { type: 'DateTime' }),
       fechaRegistro: t.expose('fechaRegistro', { type: 'DateTime' }),
+      anulado: t.exposeBoolean('anulado'),
       monto: t.exposeFloat('monto'),
       moneda: t.exposeString('moneda'),
       saldoAnterior: t.exposeFloat('saldoAnterior'),
