@@ -555,7 +555,7 @@ model tbl_prestamo {
   bajaMandanteLoteId   Int?
 
   noPrestamo       String
-  /// Identificador externo del mandante; único por acreedor (H29).
+  /// Identificador externo del cliente; puede repetirse entre sus préstamos.
   codigoUnico      String
   noCuenta         String?
   plazoMeses       Int?
@@ -622,7 +622,7 @@ model tbl_prestamo {
   bajasMandanteDetalle    tbl_baja_mandante_detalle[]
 
   @@unique([idmandante, noPrestamo])
-  @@unique([idmandante, codigoUnico])
+  @@index([idmandante, codigoUnico])
   @@index([idmandante, estado])
   @@index([idcliente])
   @@index([idgestorAsignado])
