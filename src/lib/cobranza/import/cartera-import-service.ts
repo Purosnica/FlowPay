@@ -50,6 +50,7 @@ import {
 } from '@/lib/logic/import-saldo-policy-logic';
 
 const TAMANO_LOTE_PRECARGA = 200;
+const CONCURRENCIA_FILAS_CARTERA = 8;
 
 interface ClienteCacheEntry {
   idcliente: number;
@@ -161,6 +162,38 @@ export async function importarCartera(
   const detallePrestamos: DetallePrestamoCarga[] = [];
   const prestamosEnArchivo = new Set<string>();
 
+  const gruposPorDocumento = new Map<
+    string,
+    Array<{
+      fila: FilaCarteraParseada;
+      noPrestamo: string;
+      numerodocumento: string;
+      nombre: NombreClienteParseado;
+    }>
+  >();
+
+  for (const fila of filas) {
+    const noPrestamo = valorTexto(fila.valores.noPrestamo);
+    const numerodocumentoRaw = valorTexto(fila.valores.numerodocumento);
+    const nombreCliente = valorTexto(fila.valores.nombreCliente);
+
+    if (!noPrestamo || !numerodocumentoRaw || !nombreCliente) {
+      resultado.omitidos++;
+      continue;
+    }
+
+    const numerodocumento = limpiarDocumento(numerodocumentoRaw);
+    const grupo = gruposPorDocumento.get(numerodocumento) ?? [];
+    grupo.push({
+      fila,
+      noPrestamo,
+      numerodocumento,
+      nombre: parseNombreCliente(nombreCliente),
+    });
+    gruposPorDocumento.set(numerodocumento, grupo);
+    prestamosEnArchivo.add(noPrestamo);
+  }
+
   const idcarga = await iniciarCargaCartera(
     params.idmandante,
     params.idcampana,
@@ -170,42 +203,67 @@ export async function importarCartera(
   );
 
   try {
-    for (const fila of filas) {
-    try {
-      const noPrestamo = valorTexto(fila.valores.noPrestamo);
-      const numerodocumentoRaw = valorTexto(fila.valores.numerodocumento);
-      const nombreCliente = valorTexto(fila.valores.nombreCliente);
+    const grupos = [...gruposPorDocumento.values()];
+    let siguienteGrupo = 0;
+    let filasTerminadas = resultado.omitidos;
+    let ultimoProgreso = 0;
 
-      if (!noPrestamo || !numerodocumentoRaw || !nombreCliente) {
-        resultado.omitidos++;
-        continue;
+    const procesarGrupo = async (): Promise<void> => {
+      while (true) {
+        const indice = siguienteGrupo++;
+        const grupo = grupos[indice];
+        if (!grupo) {
+          return;
+        }
+
+        for (const item of grupo) {
+          try {
+            await procesarFilaCartera(prisma, {
+              fila: item.fila,
+              params,
+              catalogos,
+              cacheImportacion,
+              cacheClientes,
+              cachePrestamos,
+              resultado,
+              detallePrestamos,
+              numerodocumento: item.numerodocumento,
+              nombre: item.nombre,
+              noPrestamo: item.noPrestamo,
+              idcarga,
+            });
+          } catch (error) {
+            resultado.errores.push({
+              fila: item.fila.fila,
+              mensaje:
+                error instanceof Error ? error.message : 'Error desconocido en fila',
+            });
+          } finally {
+            filasTerminadas++;
+            const porcentaje = filas.length
+              ? Math.floor((filasTerminadas / filas.length) * 100)
+              : 100;
+            if (
+              params.onProgreso &&
+              (porcentaje >= ultimoProgreso + 5 || filasTerminadas === filas.length)
+            ) {
+              ultimoProgreso = porcentaje;
+              await params.onProgreso(porcentaje);
+            }
+          }
+        }
       }
+    };
 
-      const numerodocumento = limpiarDocumento(numerodocumentoRaw);
-      const nombre = parseNombreCliente(nombreCliente);
-      prestamosEnArchivo.add(noPrestamo);
+    await Promise.all(
+      Array.from(
+        { length: Math.min(CONCURRENCIA_FILAS_CARTERA, grupos.length) },
+        () => procesarGrupo(),
+      ),
+    );
 
-      await procesarFilaCartera(prisma, {
-        fila,
-        params,
-        catalogos,
-        cacheImportacion,
-        cacheClientes,
-        cachePrestamos,
-        resultado,
-        detallePrestamos,
-        numerodocumento,
-        nombre,
-        noPrestamo,
-        idcarga,
-      });
-    } catch (error) {
-      resultado.errores.push({
-        fila: fila.fila,
-        mensaje:
-          error instanceof Error ? error.message : 'Error desconocido en fila',
-      });
-    }
+    if (filasTerminadas === 0) {
+      await params.onProgreso?.(100);
     }
   } catch (importError) {
     await prisma.tbl_carga_cartera.update({

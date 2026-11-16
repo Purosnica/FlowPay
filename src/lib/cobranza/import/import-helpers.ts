@@ -71,9 +71,42 @@ export async function resolverGestorPorNombre(
 export interface CacheImportacionCartera {
   gestores: CacheGestoresMandante;
   agencias: Map<string, number>;
+  agenciasPendientes: Map<string, Promise<number>>;
   rutas: Map<string, number>;
+  rutasPendientes: Map<string, Promise<number>>;
   tiposCredito: Map<string, number>;
+  tiposCreditoPendientes: Map<string, Promise<number>>;
   modelosPago: Map<string, number>;
+  modelosPagoPendientes: Map<string, Promise<number>>;
+}
+
+async function resolverValorConCache(
+  valores: Map<string, number>,
+  pendientes: Map<string, Promise<number>>,
+  clave: string,
+  resolver: () => Promise<number>,
+): Promise<number> {
+  const existente = valores.get(clave);
+  if (existente !== undefined) {
+    return existente;
+  }
+
+  let pendiente = pendientes.get(clave);
+  if (!pendiente) {
+    pendiente = resolver().then((valor) => {
+      valores.set(clave, valor);
+      return valor;
+    });
+    pendientes.set(clave, pendiente);
+  }
+
+  try {
+    return await pendiente;
+  } finally {
+    if (pendientes.get(clave) === pendiente) {
+      pendientes.delete(clave);
+    }
+  }
 }
 
 export async function crearCacheImportacionCartera(
@@ -83,9 +116,13 @@ export async function crearCacheImportacionCartera(
   return {
     gestores: await cargarCacheGestoresMandante(tx, idmandante),
     agencias: new Map(),
+    agenciasPendientes: new Map(),
     rutas: new Map(),
+    rutasPendientes: new Map(),
     tiposCredito: new Map(),
+    tiposCreditoPendientes: new Map(),
     modelosPago: new Map(),
+    modelosPagoPendientes: new Map(),
   };
 }
 
@@ -100,19 +137,21 @@ export async function resolverAgenciaConCache(
     return null;
   }
   const codigo = slugCodigo(nombre);
-  const enCache = cache.agencias.get(codigo);
-  if (enCache !== undefined) {
-    return enCache;
-  }
-  const agencia = await tx.tbl_agencia.upsert({
-    where: {
-      idmandante_codigo: { idmandante, codigo },
+  return resolverValorConCache(
+    cache.agencias,
+    cache.agenciasPendientes,
+    codigo,
+    async () => {
+      const agencia = await tx.tbl_agencia.upsert({
+        where: {
+          idmandante_codigo: { idmandante, codigo },
+        },
+        create: { idmandante, codigo, nombre },
+        update: { nombre, estado: true, deletedAt: null },
+      });
+      return agencia.idagencia;
     },
-    create: { idmandante, codigo, nombre },
-    update: { nombre, estado: true, deletedAt: null },
-  });
-  cache.agencias.set(codigo, agencia.idagencia);
-  return agencia.idagencia;
+  );
 }
 
 export async function resolverRutaConCache(
@@ -126,22 +165,18 @@ export async function resolverRutaConCache(
     return null;
   }
   const clave = `${idagencia}|${nombre}`;
-  const enCache = cache.rutas.get(clave);
-  if (enCache !== undefined) {
-    return enCache;
-  }
-  const existente = await tx.tbl_ruta.findFirst({
-    where: { idagencia, nombre, deletedAt: null },
+  return resolverValorConCache(cache.rutas, cache.rutasPendientes, clave, async () => {
+    const existente = await tx.tbl_ruta.findFirst({
+      where: { idagencia, nombre, deletedAt: null },
+    });
+    if (existente) {
+      return existente.idruta;
+    }
+    const creada = await tx.tbl_ruta.create({
+      data: { idagencia, nombre },
+    });
+    return creada.idruta;
   });
-  if (existente) {
-    cache.rutas.set(clave, existente.idruta);
-    return existente.idruta;
-  }
-  const creada = await tx.tbl_ruta.create({
-    data: { idagencia, nombre },
-  });
-  cache.rutas.set(clave, creada.idruta);
-  return creada.idruta;
 }
 
 export async function resolverTipoCreditoConCache(
@@ -153,20 +188,21 @@ export async function resolverTipoCreditoConCache(
   if (!desc) {
     return null;
   }
-  const enCache = cache.tiposCredito.get(desc);
-  if (enCache !== undefined) {
-    return enCache;
-  }
-  const existente = await tx.tbl_tipocredito.findFirst({
-    where: { descripcion: desc, deletedAt: null },
-  });
-  if (existente) {
-    cache.tiposCredito.set(desc, existente.idtipocredito);
-    return existente.idtipocredito;
-  }
-  const creado = await tx.tbl_tipocredito.create({ data: { descripcion: desc } });
-  cache.tiposCredito.set(desc, creado.idtipocredito);
-  return creado.idtipocredito;
+  return resolverValorConCache(
+    cache.tiposCredito,
+    cache.tiposCreditoPendientes,
+    desc,
+    async () => {
+      const existente = await tx.tbl_tipocredito.findFirst({
+        where: { descripcion: desc, deletedAt: null },
+      });
+      if (existente) {
+        return existente.idtipocredito;
+      }
+      const creado = await tx.tbl_tipocredito.create({ data: { descripcion: desc } });
+      return creado.idtipocredito;
+    },
+  );
 }
 
 export async function resolverModeloPagoConCache(
@@ -178,20 +214,21 @@ export async function resolverModeloPagoConCache(
   if (!desc) {
     return null;
   }
-  const enCache = cache.modelosPago.get(desc);
-  if (enCache !== undefined) {
-    return enCache;
-  }
-  const existente = await tx.tbl_modelopago.findFirst({
-    where: { descripcion: desc, deletedAt: null },
-  });
-  if (existente) {
-    cache.modelosPago.set(desc, existente.idmodelopago);
-    return existente.idmodelopago;
-  }
-  const creado = await tx.tbl_modelopago.create({ data: { descripcion: desc } });
-  cache.modelosPago.set(desc, creado.idmodelopago);
-  return creado.idmodelopago;
+  return resolverValorConCache(
+    cache.modelosPago,
+    cache.modelosPagoPendientes,
+    desc,
+    async () => {
+      const existente = await tx.tbl_modelopago.findFirst({
+        where: { descripcion: desc, deletedAt: null },
+      });
+      if (existente) {
+        return existente.idmodelopago;
+      }
+      const creado = await tx.tbl_modelopago.create({ data: { descripcion: desc } });
+      return creado.idmodelopago;
+    },
+  );
 }
 
 export async function resolverCodigoAccion(

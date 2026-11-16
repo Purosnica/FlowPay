@@ -927,8 +927,8 @@ model tbl_carga_cartera {
   prestamosAusentes      Int       @default(0)
   saldoTotal             Decimal   @default(0) @db.Decimal(14, 2)
   tiempoMs               Int?
-  resumenDiff            String?   @db.Text
-  detalleCarga           String?   @db.Text
+  resumenDiff            String?   @db.MediumText
+  detalleCarga           String?   @db.MediumText
   motivoReversion        String?
   idusuarioReversion     Int?
   fechaReversion         DateTime?

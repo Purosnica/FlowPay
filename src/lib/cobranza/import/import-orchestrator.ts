@@ -55,6 +55,11 @@ export async function importarCobranza(
       nombreArchivo: params.nombreArchivo,
       nombreHoja: params.nombreHoja ?? 'data',
       idplantillaImp: params.idplantillaImp,
+      onProgreso: async (porcentaje) => {
+        const base = 15;
+        const tramo = params.tipo === 'COMPLETO' ? 55 : 75;
+        await params.onProgreso?.(base + Math.floor((porcentaje / 100) * tramo));
+      },
     });
     await params.onProgreso?.(params.tipo === 'COMPLETO' ? 70 : 90);
   }

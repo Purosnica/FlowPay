@@ -91,6 +91,7 @@ export interface ImportarCarteraParams {
   nombreHoja?: string;
   mapeo?: MapeoColumnas;
   idplantillaImp?: number;
+  onProgreso?: (porcentaje: number) => Promise<void>;
   /** Solo para pruebas: limita filas procesadas. */
   maxFilas?: number;
 }
