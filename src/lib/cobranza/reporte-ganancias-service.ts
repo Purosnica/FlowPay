@@ -46,6 +46,26 @@ export async function obtenerReporteGanancias(
     obtenerSimulacionReporteFinanciero(idmandante, periodo, idusuario),
     cargarTramosRecuperacionMandante(idmandante),
   ]);
+
+  if (sim.detalleHistoricoIncompleto) {
+    return {
+      idmandante,
+      mandanteCodigo: mandante.codigo,
+      mandanteNombre: mandante.nombre,
+      periodo: sim.periodo,
+      cantidadPagos: null,
+      totalRecuperado: sim.totalRecuperado,
+      totalIngresoEmpresa: null,
+      totalComision: sim.totalComision,
+      gananciaNeta: null,
+      margenPct: null,
+      detalleHistoricoIncompleto: true,
+      porGestor: [],
+      porTramoMora: [],
+      porGestorTramo: [],
+    };
+  }
+
   const gananciaNeta = roundMoney(
     sim.totalIngresoEmpresa - sim.totalComision,
   );

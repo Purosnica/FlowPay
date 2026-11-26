@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { requerirAccesoMandante } from './mandante-scope';
 import { decimalToNumber, roundMoney } from './decimal-utils';
 import { parsePeriodo } from './periodo-utils';
+import { simularLiquidacion } from './liquidacion-service';
 import type {
   ReporteComisionCobradorItem,
   ReporteComisionesCobradores,
@@ -77,11 +78,64 @@ export async function obtenerReporteComisionesCobradores(
   let totalComisionBorrador = 0;
   let totalComisionEmitida = 0;
   let totalComisionPagada = 0;
+  let detalleReconstruido = false;
 
   for (const liq of liquidaciones) {
-    if (liq.detalle.length === 0) {
-      const totalRecuperado = decimalToNumber(liq.totalRecuperado);
-      const comision = decimalToNumber(liq.totalComision);
+    const totalRecuperadoHistorico = roundMoney(
+      decimalToNumber(liq.totalRecuperado),
+    );
+    const totalComisionHistorico = roundMoney(
+      decimalToNumber(liq.totalComision),
+    );
+    let detalles = liq.detalle.map((d) => ({
+      idgestor: d.idgestor,
+      nombreGestor: d.nombreGestor,
+      monto: decimalToNumber(d.monto),
+      ingresoEmpresa: decimalToNumber(d.ingresoEmpresa),
+      montoComision: decimalToNumber(d.montoComision),
+    }));
+
+    const totalesDetalle = () => ({
+      recuperado: roundMoney(detalles.reduce((s, d) => s + d.monto, 0)),
+      comision: roundMoney(detalles.reduce((s, d) => s + d.montoComision, 0)),
+    });
+    const detalleNoCuadra =
+      totalesDetalle().recuperado !== totalRecuperadoHistorico ||
+      totalesDetalle().comision !== totalComisionHistorico;
+    const validarContraHistorico = !rango || esPeriodoMensual;
+    let detalleReemplazado = false;
+
+    if (
+      detalleNoCuadra &&
+      validarContraHistorico
+    ) {
+      const simulacion = await simularLiquidacion(
+        idmandante,
+        liq.periodo,
+        idusuario,
+      );
+      const simulacionCuadra =
+        roundMoney(simulacion.totalRecuperado) === totalRecuperadoHistorico &&
+        roundMoney(simulacion.totalComision) === totalComisionHistorico;
+      if (simulacion.detalle.length > 0 && simulacionCuadra) {
+        detalles = simulacion.detalle.map((d) => ({
+          idgestor: d.idgestor,
+          nombreGestor: d.nombreGestor,
+          monto: d.monto,
+          ingresoEmpresa: d.ingresoEmpresa,
+          montoComision: d.montoComision,
+        }));
+        detalleReemplazado = true;
+        detalleReconstruido = true;
+      }
+    }
+
+    if (
+      detalles.length === 0 ||
+      (validarContraHistorico && detalleNoCuadra && !detalleReemplazado)
+    ) {
+      const totalRecuperado = totalRecuperadoHistorico;
+      const comision = totalComisionHistorico;
 
       // Mantener visibles los totales históricos aunque falte el desglose por
       // cobrador. La etiqueta evita atribuir importes a una persona sin datos.
@@ -101,9 +155,9 @@ export async function obtenerReporteComisionesCobradores(
           estado: liq.estado,
           idgestor: null,
           nombreGestor: 'Detalle histórico no disponible',
-          cantidadPagos: 0,
+          cantidadPagos: null,
           totalRecuperado,
-          totalIngresoEmpresa: 0,
+          totalIngresoEmpresa: null,
           totalComision: roundMoney(comision),
         });
       }
@@ -122,7 +176,7 @@ export async function obtenerReporteComisionesCobradores(
       }
     >();
 
-    for (const d of liq.detalle) {
+    for (const d of detalles) {
       const key = d.idgestor != null ? String(d.idgestor) : 'null';
       const prev = porGestor.get(key) ?? {
         idgestor: d.idgestor,
@@ -133,9 +187,9 @@ export async function obtenerReporteComisionesCobradores(
         totalComision: 0,
       };
       prev.cantidadPagos += 1;
-      prev.totalRecuperado += decimalToNumber(d.monto);
-      prev.totalIngresoEmpresa += decimalToNumber(d.ingresoEmpresa);
-      prev.totalComision += decimalToNumber(d.montoComision);
+      prev.totalRecuperado += d.monto;
+      prev.totalIngresoEmpresa += d.ingresoEmpresa;
+      prev.totalComision += d.montoComision;
       porGestor.set(key, prev);
     }
 
@@ -181,6 +235,7 @@ export async function obtenerReporteComisionesCobradores(
     totalComisionEmitida: roundMoney(totalComisionEmitida),
     totalComisionPagada: roundMoney(totalComisionPagada),
     cantidadLiquidaciones: liquidaciones.length,
+    ...(detalleReconstruido ? { detalleReconstruido: true } : {}),
     porCobrador,
   };
 }

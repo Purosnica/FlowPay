@@ -96,6 +96,7 @@ async function cargarPagosPeriodo(
       fechaPago: { gte: inicio, lt: fin },
     },
     include: {
+      gestor: { select: { nombre: true, porcentajeComision: true } },
       prestamo: {
         select: {
           noPrestamo: true,
@@ -104,14 +105,7 @@ async function cargarPagosPeriodo(
           gestor: { select: { nombre: true, porcentajeComision: true } },
         },
       },
-      // Misma atribución que reporte de cobranza: gestión → asignado al préstamo.
-      // No usar pago.idgestor (quien registró/importó), que distorsiona por gestor.
-      gestion: {
-        select: {
-          idgestor: true,
-          gestor: { select: { nombre: true, porcentajeComision: true } },
-        },
-      },
+      // Misma asignacion del reporte de recuperacion: el gestor del pago.
     },
     orderBy: { fechaPago: 'asc' },
   });
@@ -147,8 +141,8 @@ async function cargarPagosPeriodo(
 
   return pagos.map((p) => {
     const idgestor =
-      p.gestion?.idgestor ?? p.prestamo.idgestorAsignado ?? null;
-    const gestor = p.gestion?.gestor ?? p.prestamo.gestor ?? null;
+      p.idgestor ?? p.prestamo.idgestorAsignado ?? null;
+    const gestor = p.gestor ?? p.prestamo.gestor ?? null;
     const porcentajeUsuario = gestor
       ? decimalToNumber(gestor.porcentajeComision)
       : 0;
@@ -360,17 +354,85 @@ export async function obtenerSimulacionReporteFinanciero(
     orderBy: { idliquidacion: 'asc' },
   });
 
-  // Algunas liquidaciones antiguas quedaron sin líneas al depurar detalles
-  // huérfanos. No dejar que una cabecera vacía convierta el reporte en cero:
-  // reconstruir el rango desde los pagos aplicados disponibles.
+  // Algunas liquidaciones antiguas quedaron sin líneas o con detalles
+  // parciales. Comparar el detalle mensual con la cabecera y reconstruirlo
+  // desde pagos aplicados cuando sea posible.
   if (liquidaciones.length === 0) {
     return simularLiquidacion(idmandante, periodo, idusuario);
   }
-  if (liquidaciones.some((liquidacion) => liquidacion.detalle.length === 0)) {
-    return {
-      ...(await simularLiquidacion(idmandante, periodo, idusuario)),
-      detalleReconstruido: true,
-    };
+  const detalleMensualInconsistente =
+    periodoMensual != null &&
+    liquidaciones.some((liquidacion) => {
+      const recuperadoDetalle = roundMoney(
+        liquidacion.detalle.reduce(
+          (total, detalle) => total + decimalToNumber(detalle.monto),
+          0,
+        ),
+      );
+      const comisionDetalle = roundMoney(
+        liquidacion.detalle.reduce(
+          (total, detalle) => total + decimalToNumber(detalle.montoComision),
+          0,
+        ),
+      );
+      return (
+        liquidacion.detalle.length === 0 ||
+        recuperadoDetalle !== roundMoney(decimalToNumber(liquidacion.totalRecuperado)) ||
+        comisionDetalle !== roundMoney(decimalToNumber(liquidacion.totalComision))
+      );
+    });
+  if (
+    detalleMensualInconsistente ||
+    liquidaciones.some((liquidacion) => liquidacion.detalle.length === 0)
+  ) {
+    const reconstruido = await simularLiquidacion(idmandante, periodo, idusuario);
+    const totalRecuperadoHistorico = roundMoney(
+      liquidaciones.reduce(
+        (total, liquidacion) =>
+          total + decimalToNumber(liquidacion.totalRecuperado),
+        0,
+      ),
+    );
+    const totalComisionHistorica = roundMoney(
+      liquidaciones.reduce(
+        (total, liquidacion) =>
+          total + decimalToNumber(liquidacion.totalComision),
+        0,
+      ),
+    );
+    const reconstruccionCuadra =
+      roundMoney(reconstruido.totalRecuperado) === totalRecuperadoHistorico &&
+      roundMoney(reconstruido.totalComision) === totalComisionHistorica;
+    const tieneTotalesHistoricos =
+      totalRecuperadoHistorico !== 0 || totalComisionHistorica !== 0;
+
+    if (
+      reconstruido.detalle.length > 0 &&
+      (periodoMensual == null || !tieneTotalesHistoricos || reconstruccionCuadra)
+    ) {
+      return { ...reconstruido, detalleReconstruido: true };
+    }
+
+    // En liquidaciones mensuales, los totales de cabecera sobreviven aunque
+    // se hayan perdido las líneas. Preservarlos evita reportar cero; los
+    // campos que requieren líneas se marcarán como no disponibles.
+    if (periodoMensual && tieneTotalesHistoricos) {
+      return {
+        ...reconstruido,
+        totalRecuperado: totalRecuperadoHistorico,
+        totalIngresoEmpresa: 0,
+        totalComision: totalComisionHistorica,
+        cantidadPagos: 0,
+        detalle: [],
+        detalleHistoricoIncompleto: true,
+      };
+    }
+
+    if (periodoMensual) {
+      return reconstruido;
+    }
+
+    return { ...reconstruido, detalleReconstruido: true };
   }
 
   const detalle: DetallePagoLiquidacion[] = liquidaciones.flatMap((liq) =>
@@ -965,6 +1027,8 @@ export async function obtenerDetalleLiquidacion(
       idmandante: true,
       periodo: true,
       deletedAt: true,
+      totalRecuperado: true,
+      totalComision: true,
     },
   });
   if (!liq || liq.deletedAt) {
@@ -980,19 +1044,33 @@ export async function obtenerDetalleLiquidacion(
     orderBy: { iddetalle: 'asc' },
   });
 
-  if (rows.length === 0) {
-    // Recupera el detalle visible de liquidaciones históricas sin snapshot.
-    // Si ya no hay pagos aplicados en el periodo, conserva el resultado vacío.
+  const coincideConCabecera = (recuperado: number, comision: number) =>
+    roundMoney(recuperado) === roundMoney(decimalToNumber(liq.totalRecuperado)) &&
+    roundMoney(comision) === roundMoney(decimalToNumber(liq.totalComision));
+  const recuperadoGuardado = roundMoney(
+    rows.reduce((total, row) => total + decimalToNumber(row.monto), 0),
+  );
+  const comisionGuardada = roundMoney(
+    rows.reduce((total, row) => total + decimalToNumber(row.montoComision), 0),
+  );
+
+  if (rows.length === 0 || !coincideConCabecera(recuperadoGuardado, comisionGuardada)) {
     const reconstruido = await simularLiquidacion(
       liq.idmandante,
       liq.periodo,
       idusuario,
     );
     if (reconstruido.detalle.length > 0) {
+      if (!coincideConCabecera(reconstruido.totalRecuperado, reconstruido.totalComision)) {
+        throw new Error('Los pagos aplicados no coinciden con los totales de la liquidacion; no se puede reconstruir el detalle.');
+      }
       return reconstruido.detalle.map((detalle) => ({
         ...detalle,
         detalleReconstruido: true,
       }));
+    }
+    if (rows.length > 0) {
+      throw new Error('El detalle guardado no coincide con los totales de la liquidacion.');
     }
   }
 

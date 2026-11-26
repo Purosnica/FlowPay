@@ -61,7 +61,7 @@ export async function obtenerReporteCobranza(
         where: pagoWhere,
         select: {
           monto: true,
-          gestion: { select: { idgestor: true } },
+          idgestor: true,
           prestamo: { select: { idgestorAsignado: true } },
         },
       }),

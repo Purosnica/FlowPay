@@ -2,7 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { obtenerMandantesPermitidos } from './mandante-scope';
 import { roundMoney } from './decimal-utils';
 import { parsePeriodo } from './periodo-utils';
-import { simularLiquidacion } from './liquidacion-service';
+import { obtenerSimulacionReporteFinanciero } from './liquidacion-service';
 import type {
   ReporteMargenMandanteItem,
   ReporteMargenMandantes,
@@ -35,13 +35,31 @@ export async function obtenerReporteMargenMandantes(
       : [];
 
   const porMandante: ReporteMargenMandanteItem[] = [];
+  let detalleHistoricoIncompleto = false;
+  let detalleReconstruido = false;
 
   for (const m of mandantes) {
-    const sim = await simularLiquidacion(
+    const sim = await obtenerSimulacionReporteFinanciero(
       m.idmandante,
       periodoNorm,
       idusuario,
     );
+    if (sim.detalleHistoricoIncompleto) {
+      detalleHistoricoIncompleto = true;
+      porMandante.push({
+        idmandante: m.idmandante,
+        mandanteCodigo: m.codigo,
+        mandanteNombre: m.nombre,
+        cantidadPagos: null,
+        totalRecuperado: sim.totalRecuperado,
+        totalIngresoEmpresa: null,
+        totalComision: sim.totalComision,
+        gananciaNeta: null,
+        margenPct: null,
+      });
+      continue;
+    }
+    if (sim.detalleReconstruido) detalleReconstruido = true;
     const gananciaNeta = roundMoney(
       sim.totalIngresoEmpresa - sim.totalComision,
     );
@@ -58,18 +76,25 @@ export async function obtenerReporteMargenMandantes(
     });
   }
 
-  porMandante.sort((a, b) => b.gananciaNeta - a.gananciaNeta);
+  porMandante.sort((a, b) => {
+    if (a.gananciaNeta == null) return b.gananciaNeta == null ? 0 : 1;
+    if (b.gananciaNeta == null) return -1;
+    return b.gananciaNeta - a.gananciaNeta;
+  });
 
   const totalRecuperado = roundMoney(
     porMandante.reduce((s, m) => s + m.totalRecuperado, 0),
   );
-  const totalIngresoEmpresa = roundMoney(
-    porMandante.reduce((s, m) => s + m.totalIngresoEmpresa, 0),
-  );
+  const totalIngresoEmpresa = detalleHistoricoIncompleto
+    ? null
+    : roundMoney(porMandante.reduce((s, m) => s + (m.totalIngresoEmpresa ?? 0), 0));
   const totalComision = roundMoney(
     porMandante.reduce((s, m) => s + m.totalComision, 0),
   );
-  const gananciaNeta = roundMoney(totalIngresoEmpresa - totalComision);
+  const gananciaNeta =
+    totalIngresoEmpresa == null
+      ? null
+      : roundMoney(totalIngresoEmpresa - totalComision);
 
   return {
     periodo: periodoNorm,
@@ -77,7 +102,12 @@ export async function obtenerReporteMargenMandantes(
     totalIngresoEmpresa,
     totalComision,
     gananciaNeta,
-    margenPct: margenPct(gananciaNeta, totalIngresoEmpresa),
+    margenPct:
+      gananciaNeta == null || totalIngresoEmpresa == null
+        ? null
+        : margenPct(gananciaNeta, totalIngresoEmpresa),
+    ...(detalleReconstruido ? { detalleReconstruido: true } : {}),
+    ...(detalleHistoricoIncompleto ? { detalleHistoricoIncompleto: true } : {}),
     porMandante,
   };
 }

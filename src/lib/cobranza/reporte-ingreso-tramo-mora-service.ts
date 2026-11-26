@@ -1,12 +1,12 @@
 import { prisma } from '@/lib/prisma';
 import { requerirAccesoMandante } from './mandante-scope';
 import { roundMoney } from './decimal-utils';
-import { simularLiquidacion } from './liquidacion-service';
+import { obtenerSimulacionReporteFinanciero } from './liquidacion-service';
 import {
   cargarTramosRecuperacionMandante,
   comisionTramosADefs,
 } from './comision-cobro-service';
-import { diasMoraEnTramo } from './tramos-mora';
+import { resolverTramoMoraDef } from './tramos-mora';
 import type {
   ReporteIngresoTramoItem,
   ReporteIngresoTramoMora,
@@ -32,17 +32,31 @@ export async function obtenerReporteIngresoTramoMora(
   }
 
   const [sim, tramosRecuperacion] = await Promise.all([
-    simularLiquidacion(idmandante, periodo, idusuario),
+    obtenerSimulacionReporteFinanciero(idmandante, periodo, idusuario),
     cargarTramosRecuperacionMandante(idmandante),
   ]);
   const totalIngresoEmpresa = sim.totalIngresoEmpresa;
   const totalComision = sim.totalComision;
   const gananciaNeta = roundMoney(totalIngresoEmpresa - totalComision);
 
+  if (sim.detalleHistoricoIncompleto) {
+    return {
+      idmandante,
+      mandanteCodigo: mandante.codigo,
+      mandanteNombre: mandante.nombre,
+      periodo: sim.periodo,
+      totalIngresoEmpresa: null,
+      totalComision,
+      gananciaNeta: null,
+      detalleHistoricoIncompleto: true,
+      porTramo: [],
+    };
+  }
+
   const defs = comisionTramosADefs(tramosRecuperacion);
   const porTramo: ReporteIngresoTramoItem[] = defs.map((def) => {
     const enTramo = sim.detalle.filter((d) =>
-      diasMoraEnTramo(d.diasMora, def.tramoMoraMin, def.tramoMoraMax),
+      resolverTramoMoraDef(defs, d.diasMora) === def,
     );
     const recuperado = roundMoney(
       enTramo.reduce((s, d) => s + d.monto, 0),
@@ -79,6 +93,7 @@ export async function obtenerReporteIngresoTramoMora(
     totalIngresoEmpresa,
     totalComision,
     gananciaNeta,
+    ...(sim.detalleReconstruido ? { detalleReconstruido: true } : {}),
     porTramo,
   };
 }

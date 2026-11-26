@@ -56,11 +56,17 @@ export default function ReporteGananciasPage() {
       {
         label: 'Recuperado',
         value: formatearMoneda(reporte.totalRecuperado),
-        sub: `${reporte.cantidadPagos} pagos`,
+        sub:
+          reporte.cantidadPagos == null
+            ? 'Detalle histórico no disponible'
+            : `${reporte.cantidadPagos} pagos`,
       },
       {
         label: 'Ingreso empresa',
-        value: formatearMoneda(reporte.totalIngresoEmpresa),
+        value:
+          reporte.totalIngresoEmpresa == null
+            ? 'No disponible'
+            : formatearMoneda(reporte.totalIngresoEmpresa),
         tone: 'primary',
       },
       {
@@ -69,8 +75,14 @@ export default function ReporteGananciasPage() {
       },
       {
         label: 'Ganancia neta',
-        value: formatearMoneda(reporte.gananciaNeta),
-        sub: `Margen ${reporte.margenPct}%`,
+        value:
+          reporte.gananciaNeta == null
+            ? 'No disponible'
+            : formatearMoneda(reporte.gananciaNeta),
+        sub:
+          reporte.margenPct == null
+            ? 'Margen no disponible'
+            : `Margen ${reporte.margenPct}%`,
         tone: 'success',
       },
     ];
@@ -251,6 +263,13 @@ export default function ReporteGananciasPage() {
                   los pagos aplicados disponibles para el periodo.
                 </p>
               )}
+              {reporte.detalleHistoricoIncompleto && (
+                <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  La liquidación conserva el recuperado y las comisiones, pero
+                  perdió el detalle. Ingreso, ganancia y desglose no se pueden
+                  calcular con precisión.
+                </p>
+              )}
               <div>
                 <h2 className="mb-3 text-lg font-semibold text-dark dark:text-white">
                   Resumen financiero
@@ -262,7 +281,11 @@ export default function ReporteGananciasPage() {
                 description="Desglose de recuperación, ingreso y margen por cobrador"
                 columns={gestorColumns}
                 data={reporte.porGestor}
-                emptyMessage="Sin pagos aplicados en el periodo."
+                emptyMessage={
+                  reporte.detalleHistoricoIncompleto
+                    ? 'No hay detalle histórico para desglosar por gestor.'
+                    : 'Sin pagos aplicados en el periodo.'
+                }
                 itemLabel="gestores"
                 initialPageSize={20}
                 resetKey={`${mandanteId}-${periodo}`}
@@ -272,7 +295,11 @@ export default function ReporteGananciasPage() {
                 description="Desglose según tramos de % de recuperación configurados en el mandante"
                 columns={tramoColumns}
                 data={reporte.porTramoMora}
-                emptyMessage="Sin tramos de recuperación configurados para el mandante."
+                emptyMessage={
+                  reporte.detalleHistoricoIncompleto
+                    ? 'No hay detalle histórico para desglosar por tramo.'
+                    : 'Sin tramos de recuperación configurados para el mandante.'
+                }
                 itemLabel="tramos"
                 initialPageSize={10}
                 resetKey={`${mandanteId}-${periodo}`}
@@ -282,7 +309,11 @@ export default function ReporteGananciasPage() {
                 description="Recuperado e ingreso por cobrador según el tramo de mora de cada pago"
                 columns={gestorTramoColumns}
                 data={reporte.porGestorTramo}
-                emptyMessage="Sin pagos aplicados en el periodo."
+                emptyMessage={
+                  reporte.detalleHistoricoIncompleto
+                    ? 'No hay detalle histórico para desglosar por gestor.'
+                    : 'Sin pagos aplicados en el periodo.'
+                }
                 itemLabel="filas"
                 initialPageSize={20}
                 resetKey={`${mandanteId}-${periodo}`}

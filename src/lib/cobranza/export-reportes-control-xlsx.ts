@@ -41,6 +41,15 @@ export function exportReporteGananciasXlsx(reporte: ReporteGanancias): void {
                 },
               ]
             : []),
+          ...(reporte.detalleHistoricoIncompleto
+            ? [
+                {
+                  label: 'Nota',
+                  value:
+                    'Se conservan los totales de recuperado y comisiones. El detalle histórico no está disponible para calcular ingreso y ganancia.',
+                },
+              ]
+            : []),
         ])
       },
       {
@@ -130,6 +139,9 @@ export function exportReporteComisionesXlsx(
           { label: 'Borrador', value: reporte.totalComisionBorrador },
           { label: 'Emitida', value: reporte.totalComisionEmitida },
           { label: 'Pagada', value: reporte.totalComisionPagada },
+          ...(reporte.detalleReconstruido
+            ? [{ label: 'Nota', value: 'El desglose historico se reconstruyo con pagos aplicados y fue validado contra los totales de la liquidacion.' }]
+            : []),
         ])
       },
       {

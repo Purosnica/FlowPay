@@ -3,6 +3,7 @@ import { requerirAccesoMandante } from './mandante-scope';
 import { decimalToNumber, roundMoney } from './decimal-utils';
 import { diasEnRango, factorMesesEnRango, parsePeriodo } from './periodo-utils';
 import { obtenerIdsEquipo } from './equipo-scope';
+import { resolverIdGestorPago } from './pago-atributacion';
 import { ROL } from '@/lib/permissions/role-codes';
 import {
   obtenerMetaGestionesSemanaUsuario,
@@ -55,39 +56,39 @@ export async function obtenerReporteCumplimientoMetas(
     metaMensualMandante * factorMeses,
   );
 
-  const pagosMandante = await prisma.tbl_pago.aggregate({
+  const pagosPeriodo = await prisma.tbl_pago.findMany({
     where: {
       idmandante,
       deletedAt: null,
       aplicado: true,
       fechaPago: { gte: inicio, lt: fin },
     },
-    _sum: { monto: true },
+    select: {
+      monto: true,
+      idgestor: true,
+      prestamo: { select: { idgestorAsignado: true } },
+    },
   });
   const recuperadoMandante = roundMoney(
-    decimalToNumber(pagosMandante._sum.monto),
+    pagosPeriodo.reduce((total, pago) => total + decimalToNumber(pago.monto), 0),
   );
+  const recuperadoPorGestor = new Map<number, number>();
+  for (const pago of pagosPeriodo) {
+    const idgestor = resolverIdGestorPago(pago);
+    if (idgestor == null) continue;
+    recuperadoPorGestor.set(
+      idgestor,
+      (recuperadoPorGestor.get(idgestor) ?? 0) + decimalToNumber(pago.monto),
+    );
+  }
 
   const cobradores: ReporteCumplimientoMetaItem[] = [];
 
   for (const cob of cobradorIds) {
-    const [metaMensual, metaGestionesSemanal, pagosMes, gestionesSemana] =
+    const [metaMensual, metaGestionesSemanal, gestionesSemana] =
       await Promise.all([
         obtenerMetaRecuperacionMes(idmandante),
         obtenerMetaGestionesSemanaUsuario(cob.idusuario),
-        prisma.tbl_pago.aggregate({
-          where: {
-            idmandante,
-            deletedAt: null,
-            aplicado: true,
-            fechaPago: { gte: inicio, lt: fin },
-            OR: [
-              { idgestor: cob.idusuario },
-              { prestamo: { idgestorAsignado: cob.idusuario } },
-            ],
-          },
-          _sum: { monto: true },
-        }),
         prisma.tbl_gestion.count({
           where: {
             idmandante,
@@ -102,7 +103,9 @@ export async function obtenerReporteCumplimientoMetas(
     const metaGestionesSemana = roundMoney(
       metaGestionesSemanal * factorSemanas,
     );
-    const recuperadoMes = roundMoney(decimalToNumber(pagosMes._sum.monto));
+    const recuperadoMes = roundMoney(
+      recuperadoPorGestor.get(cob.idusuario) ?? 0,
+    );
     const pctMetaRecuperacion =
       metaMes > 0 ? roundMoney((recuperadoMes / metaMes) * 100) : 0;
     const pctMetaGestiones =

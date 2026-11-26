@@ -101,7 +101,7 @@ export async function obtenerDashboardSupervisor(
       },
       select: {
         monto: true,
-        gestion: { select: { idgestor: true } },
+        idgestor: true,
         prestamo: { select: { idgestorAsignado: true } },
       },
     }),

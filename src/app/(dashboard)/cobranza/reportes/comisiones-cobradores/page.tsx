@@ -199,6 +199,14 @@ export default function ReporteComisionesCobradoresPage() {
         >
           {reporte && !sinLiquidaciones ? (
             <div className="space-y-6">
+              {reporte.detalleReconstruido ? (
+                <div
+                  role="status"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                >
+                  El detalle histórico faltaba. El desglose se reconstruyó con pagos aplicados y se validó contra los totales de la liquidación.
+                </div>
+              ) : null}
               <div>
                 <h2 className="mb-3 text-lg font-semibold text-dark dark:text-white">
                   Resumen de comisiones

@@ -1,15 +1,14 @@
 /**
- * Atribución de cobrador en pagos — misma regla que liquidación.
+ * Atribución de gestor en pagos, consistente con Recuperación por clientes.
  *
- * Prioridad: gestor de la gestión vinculada → gestor asignado al préstamo.
- * No usar `pago.idgestor` (quien registró/importó el pago).
+ * Prioridad: gestor guardado en el pago → gestor asignado al préstamo.
  */
 
 export function resolverIdGestorPago(pago: {
-  gestion?: { idgestor: number } | null;
+  idgestor?: number | null;
   prestamo: { idgestorAsignado: number | null };
 }): number | null {
-  return pago.gestion?.idgestor ?? pago.prestamo.idgestorAsignado ?? null;
+  return pago.idgestor ?? pago.prestamo.idgestorAsignado ?? null;
 }
 
 /** Día calendario UTC (YYYY-MM-DD) para fechas de negocio sin TZ. */

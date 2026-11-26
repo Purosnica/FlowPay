@@ -57,8 +57,8 @@ export async function obtenerReporteProductividadDiaria(
       },
       select: {
         monto: true,
+        idgestor: true,
         fechaPago: true,
-        gestion: { select: { idgestor: true } },
         prestamo: { select: { idgestorAsignado: true } },
       },
     }),

@@ -379,6 +379,8 @@ export interface SimulacionLiquidacion {
   cantidadPagos: number;
   /** El reporte tuvo que reconstruir pagos porque faltaba el snapshot histórico. */
   detalleReconstruido?: boolean;
+  /** Solo quedan los totales de cabecera; se perdió el detalle histórico. */
+  detalleHistoricoIncompleto?: boolean;
   detalle: DetallePagoLiquidacion[];
 }
 
@@ -907,9 +909,9 @@ export interface InformeGestiones {
 export interface ReporteGananciasGestorItem {
   idgestor: number | null;
   nombre: string;
-  cantidadPagos: number;
+  cantidadPagos: number | null;
   totalRecuperado: number;
-  totalIngresoEmpresa: number;
+  totalIngresoEmpresa: number | null;
   totalComision: number;
   gananciaNeta: number;
   margenPct: number;
@@ -921,9 +923,9 @@ export interface ReporteGananciasTramoItem {
   tramoMoraMax: number | null;
   /** % de recuperación para la empresa configurado en el tramo. */
   porcentajeRecuperacion: number;
-  cantidadPagos: number;
+  cantidadPagos: number | null;
   totalRecuperado: number;
-  totalIngresoEmpresa: number;
+  totalIngresoEmpresa: number | null;
   totalComision: number;
   gananciaNeta: number;
 }
@@ -947,13 +949,14 @@ export interface ReporteGanancias {
   mandanteCodigo: string;
   mandanteNombre: string;
   periodo: string;
-  cantidadPagos: number;
+  cantidadPagos: number | null;
   totalRecuperado: number;
-  totalIngresoEmpresa: number;
+  totalIngresoEmpresa: number | null;
   totalComision: number;
-  gananciaNeta: number;
-  margenPct: number;
+  gananciaNeta: number | null;
+  margenPct: number | null;
   detalleReconstruido?: boolean;
+  detalleHistoricoIncompleto?: boolean;
   porGestor: ReporteGananciasGestorItem[];
   porTramoMora: ReporteGananciasTramoItem[];
   porGestorTramo: ReporteGananciasGestorTramoItem[];
@@ -966,9 +969,9 @@ export interface ReporteComisionCobradorItem {
   estado: string;
   idgestor: number | null;
   nombreGestor: string;
-  cantidadPagos: number;
+  cantidadPagos: number | null;
   totalRecuperado: number;
-  totalIngresoEmpresa: number;
+  totalIngresoEmpresa: number | null;
   totalComision: number;
 }
 
@@ -982,6 +985,7 @@ export interface ReporteComisionesCobradores {
   totalComisionEmitida: number;
   totalComisionPagada: number;
   cantidadLiquidaciones: number;
+  detalleReconstruido?: boolean;
   porCobrador: ReporteComisionCobradorItem[];
 }
 
@@ -1077,21 +1081,23 @@ export interface ReporteMargenMandanteItem {
   idmandante: number;
   mandanteCodigo: string;
   mandanteNombre: string;
-  cantidadPagos: number;
+  cantidadPagos: number | null;
   totalRecuperado: number;
-  totalIngresoEmpresa: number;
+  totalIngresoEmpresa: number | null;
   totalComision: number;
-  gananciaNeta: number;
-  margenPct: number;
+  gananciaNeta: number | null;
+  margenPct: number | null;
 }
 
 export interface ReporteMargenMandantes {
   periodo: string;
   totalRecuperado: number;
-  totalIngresoEmpresa: number;
+  totalIngresoEmpresa: number | null;
   totalComision: number;
-  gananciaNeta: number;
-  margenPct: number;
+  gananciaNeta: number | null;
+  margenPct: number | null;
+  detalleReconstruido?: boolean;
+  detalleHistoricoIncompleto?: boolean;
   porMandante: ReporteMargenMandanteItem[];
 }
 
@@ -1135,9 +1141,11 @@ export interface ReporteIngresoTramoMora {
   mandanteCodigo: string;
   mandanteNombre: string;
   periodo: string;
-  totalIngresoEmpresa: number;
+  totalIngresoEmpresa: number | null;
   totalComision: number;
-  gananciaNeta: number;
+  gananciaNeta: number | null;
+  detalleReconstruido?: boolean;
+  detalleHistoricoIncompleto?: boolean;
   porTramo: ReporteIngresoTramoItem[];
 }
 

@@ -2565,6 +2565,7 @@ export const GET_REPORTE_GANANCIAS = `
       gananciaNeta
       margenPct
       detalleReconstruido
+      detalleHistoricoIncompleto
       porGestor {
         idgestor
         nombre
@@ -2620,6 +2621,7 @@ export const GET_REPORTE_COMISIONES_COBRADORES = `
       totalComisionEmitida
       totalComisionPagada
       cantidadLiquidaciones
+      detalleReconstruido
       porCobrador {
         idliquidacion
         periodo
@@ -2737,7 +2739,7 @@ export const GET_REPORTE_CARTERA_SIN_GESTION = `
 export const GET_REPORTE_MARGEN_MANDANTES = `
   query GetReporteMargenMandantes($periodo: String!) {
     reporteMargenMandantes(periodo: $periodo) {
-      periodo totalRecuperado totalIngresoEmpresa totalComision gananciaNeta margenPct
+      periodo totalRecuperado totalIngresoEmpresa totalComision gananciaNeta margenPct detalleReconstruido detalleHistoricoIncompleto
       porMandante { idmandante mandanteCodigo mandanteNombre cantidadPagos totalRecuperado totalIngresoEmpresa totalComision gananciaNeta margenPct }
     }
   }
@@ -2758,7 +2760,7 @@ export const GET_REPORTE_COMISIONES_VS_PROYECCION = `
 export const GET_REPORTE_INGRESO_TRAMO_MORA = `
   query GetReporteIngresoTramoMora($idmandante: Int!, $periodo: String!) {
     reporteIngresoTramoMora(idmandante: $idmandante, periodo: $periodo) {
-      idmandante mandanteCodigo mandanteNombre periodo totalIngresoEmpresa totalComision gananciaNeta
+      idmandante mandanteCodigo mandanteNombre periodo totalIngresoEmpresa totalComision gananciaNeta detalleReconstruido detalleHistoricoIncompleto
       porTramo { tramo tramoMoraMin tramoMoraMax cantidadPagos totalRecuperado totalIngresoEmpresa totalComision gananciaNeta margenPct shareIngresoPct }
     }
   }

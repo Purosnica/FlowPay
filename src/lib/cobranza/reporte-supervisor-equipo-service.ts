@@ -83,7 +83,7 @@ export async function obtenerReporteSupervisorEquipo(
       },
       select: {
         monto: true,
-        gestion: { select: { idgestor: true } },
+        idgestor: true,
         prestamo: { select: { idgestorAsignado: true } },
       },
     }),

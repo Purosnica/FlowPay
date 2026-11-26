@@ -41,6 +41,12 @@ export function exportReporteMargenMandantesXlsx(
           { label: 'Comisiones', value: reporte.totalComision },
           { label: 'Ganancia neta', value: reporte.gananciaNeta },
           { label: 'Margen %', value: reporte.margenPct },
+          ...(reporte.detalleHistoricoIncompleto
+            ? [{ label: 'Nota', value: 'Detalle historico incompleto: ingreso, ganancia y margen no disponibles.' }]
+            : []),
+          ...(reporte.detalleReconstruido
+            ? [{ label: 'Nota', value: 'Reporte reconstruido con pagos aplicados; faltaba el detalle historico.' }]
+            : []),
         ],
       },
       {
@@ -140,6 +146,12 @@ export function exportReporteIngresoTramoMoraXlsx(
           { label: 'Ingreso empresa', value: reporte.totalIngresoEmpresa },
           { label: 'Comisiones', value: reporte.totalComision },
           { label: 'Ganancia neta', value: reporte.gananciaNeta },
+          ...(reporte.detalleHistoricoIncompleto
+            ? [{ label: 'Nota', value: 'Detalle historico incompleto: ingreso y desglose por tramo no disponibles.' }]
+            : []),
+          ...(reporte.detalleReconstruido
+            ? [{ label: 'Nota', value: 'Reporte reconstruido con pagos aplicados; faltaba el detalle historico.' }]
+            : []),
         ]),
       },
       {

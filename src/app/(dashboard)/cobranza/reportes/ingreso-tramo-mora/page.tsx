@@ -92,13 +92,19 @@ export default function Page() {
     return [
       {
         label: 'Ingreso empresa',
-        value: formatearMoneda(r.totalIngresoEmpresa),
+        value:
+          r.totalIngresoEmpresa == null
+            ? 'No disponible'
+            : formatearMoneda(r.totalIngresoEmpresa),
         tone: 'primary',
       },
       { label: 'Comisiones', value: formatearMoneda(r.totalComision) },
       {
         label: 'Ganancia neta',
-        value: formatearMoneda(r.gananciaNeta),
+        value:
+          r.gananciaNeta == null
+            ? 'No disponible'
+            : formatearMoneda(r.gananciaNeta),
         tone: 'success',
       },
     ];
@@ -146,6 +152,21 @@ export default function Page() {
         >
           {reporte ? (
             <div className="space-y-6">
+              {reporte.detalleHistoricoIncompleto ? (
+                <div
+                  role="status"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                >
+                  Se muestran las comisiones históricas disponibles. El detalle faltante impide calcular el ingreso y el desglose por tramo.
+                </div>
+              ) : reporte.detalleReconstruido ? (
+                <div
+                  role="status"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+                >
+                  El detalle histórico faltaba. Este reporte se reconstruyó con los pagos aplicados del periodo.
+                </div>
+              ) : null}
               <div>
                 <h2 className="mb-3 text-lg font-semibold text-dark dark:text-white">
                   Indicadores del periodo
@@ -157,7 +178,11 @@ export default function Page() {
                 description="Pagos, ingreso, margen y share según tramos de % recuperación del mandante"
                 columns={columns}
                 data={reporte.porTramo}
-                emptyMessage="Sin tramos de recuperación configurados para el mandante."
+                emptyMessage={
+                  reporte.detalleHistoricoIncompleto
+                    ? 'Detalle histórico no disponible para desglosar por tramo.'
+                    : 'Sin tramos de recuperación configurados para el mandante.'
+                }
                 itemLabel="tramos"
                 initialPageSize={20}
                 resetKey={`${mandanteId}-${periodo}`}

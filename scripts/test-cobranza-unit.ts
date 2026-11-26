@@ -273,14 +273,14 @@ testRangoMesRelativoYFiltros();
 function testResolverIdGestorPago(): void {
   assert.equal(
     resolverIdGestorPago({
-      gestion: { idgestor: 7 },
+      idgestor: 11,
       prestamo: { idgestorAsignado: 3 },
     }),
-    7
+    11
   );
   assert.equal(
     resolverIdGestorPago({
-      gestion: null,
+      idgestor: null,
       prestamo: { idgestorAsignado: 3 },
     }),
     3
