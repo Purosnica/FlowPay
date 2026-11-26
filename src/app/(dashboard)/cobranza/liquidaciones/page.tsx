@@ -85,11 +85,16 @@ export default function LiquidacionesPage() {
 
   const liquidacionesData = data?.liquidaciones;
 
-  const { data: detalleData, isLoading: loadingDetalle } = useGraphQLQuery<{
+  const {
+    data: detalleData,
+    isLoading: loadingDetalle,
+    error: errorDetalle,
+  } = useGraphQLQuery<{
     liquidacionDetalle: Array<{
       noPrestamo: string;
       fechaPago: string;
       nombreGestor: string | null;
+      detalleReconstruido?: boolean | null;
       monto: number;
       diasMora: number;
       montoComision: number;
@@ -471,10 +476,20 @@ export default function LiquidacionesPage() {
       >
         <AsyncPanel
           isLoading={loadingDetalle}
+          error={errorDetalle}
           isEmpty={(detalleData?.liquidacionDetalle ?? []).length === 0}
           loadingMessage="Cargando líneas..."
+          errorMessage="No se pudo cargar el detalle de la liquidación. Intente nuevamente."
           emptyMessage="Sin detalle guardado. Genere o regenere el borrador."
         >
+          {detalleData?.liquidacionDetalle.some(
+            (detalle) => detalle.detalleReconstruido,
+          ) && (
+            <p className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Este detalle se reconstruyó desde los pagos aplicados porque el
+              snapshot histórico no está disponible.
+            </p>
+          )}
           <div className="max-h-96 overflow-auto text-sm">
             <table className="w-full">
               <thead>

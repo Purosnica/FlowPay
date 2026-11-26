@@ -79,6 +79,37 @@ export async function obtenerReporteComisionesCobradores(
   let totalComisionPagada = 0;
 
   for (const liq of liquidaciones) {
+    if (liq.detalle.length === 0) {
+      const totalRecuperado = decimalToNumber(liq.totalRecuperado);
+      const comision = decimalToNumber(liq.totalComision);
+
+      // Mantener visibles los totales históricos aunque falte el desglose por
+      // cobrador. La etiqueta evita atribuir importes a una persona sin datos.
+      if (totalRecuperado !== 0 || comision !== 0) {
+        totalComision += comision;
+        if (liq.estado === 'BORRADOR') {
+          totalComisionBorrador += comision;
+        } else if (liq.estado === 'EMITIDA') {
+          totalComisionEmitida += comision;
+        } else if (liq.estado === 'PAGADA') {
+          totalComisionPagada += comision;
+        }
+
+        porCobrador.push({
+          idliquidacion: liq.idliquidacion,
+          periodo: liq.periodo,
+          estado: liq.estado,
+          idgestor: null,
+          nombreGestor: 'Detalle histórico no disponible',
+          cantidadPagos: 0,
+          totalRecuperado,
+          totalIngresoEmpresa: 0,
+          totalComision: roundMoney(comision),
+        });
+      }
+      continue;
+    }
+
     const porGestor = new Map<
       string,
       {

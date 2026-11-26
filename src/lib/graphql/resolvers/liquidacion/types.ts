@@ -71,6 +71,9 @@ export const DetallePagoLiquidacionType =
       diasMora: t.exposeInt('diasMora'),
       idgestor: t.exposeInt('idgestor', { nullable: true }),
       nombreGestor: t.exposeString('nombreGestor', { nullable: true }),
+      detalleReconstruido: t.exposeBoolean('detalleReconstruido', {
+        nullable: true,
+      }),
       porcentajeRecuperacion: t.exposeFloat('porcentajeRecuperacion'),
       ingresoEmpresa: t.exposeFloat('ingresoEmpresa'),
       porcentajeComisionCobrador: t.exposeFloat('porcentajeComisionCobrador'),

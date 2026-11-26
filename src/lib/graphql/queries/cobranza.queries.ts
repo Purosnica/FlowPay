@@ -2025,6 +2025,7 @@ export const GET_LIQUIDACION_DETALLE = `
       monto
       diasMora
       nombreGestor
+      detalleReconstruido
       montoComision
       ingresoEmpresa
     }
@@ -2563,6 +2564,7 @@ export const GET_REPORTE_GANANCIAS = `
       totalComision
       gananciaNeta
       margenPct
+      detalleReconstruido
       porGestor {
         idgestor
         nombre

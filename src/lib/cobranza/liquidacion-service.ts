@@ -360,8 +360,17 @@ export async function obtenerSimulacionReporteFinanciero(
     orderBy: { idliquidacion: 'asc' },
   });
 
+  // Algunas liquidaciones antiguas quedaron sin líneas al depurar detalles
+  // huérfanos. No dejar que una cabecera vacía convierta el reporte en cero:
+  // reconstruir el rango desde los pagos aplicados disponibles.
   if (liquidaciones.length === 0) {
     return simularLiquidacion(idmandante, periodo, idusuario);
+  }
+  if (liquidaciones.some((liquidacion) => liquidacion.detalle.length === 0)) {
+    return {
+      ...(await simularLiquidacion(idmandante, periodo, idusuario)),
+      detalleReconstruido: true,
+    };
   }
 
   const detalle: DetallePagoLiquidacion[] = liquidaciones.flatMap((liq) =>
@@ -951,6 +960,12 @@ export async function obtenerDetalleLiquidacion(
 ): Promise<DetallePagoLiquidacion[]> {
   const liq = await prisma.tbl_liquidacion.findUnique({
     where: { idliquidacion },
+    select: {
+      idliquidacion: true,
+      idmandante: true,
+      periodo: true,
+      deletedAt: true,
+    },
   });
   if (!liq || liq.deletedAt) {
     throw new Error('Liquidación no encontrada.');
@@ -964,6 +979,22 @@ export async function obtenerDetalleLiquidacion(
     },
     orderBy: { iddetalle: 'asc' },
   });
+
+  if (rows.length === 0) {
+    // Recupera el detalle visible de liquidaciones históricas sin snapshot.
+    // Si ya no hay pagos aplicados en el periodo, conserva el resultado vacío.
+    const reconstruido = await simularLiquidacion(
+      liq.idmandante,
+      liq.periodo,
+      idusuario,
+    );
+    if (reconstruido.detalle.length > 0) {
+      return reconstruido.detalle.map((detalle) => ({
+        ...detalle,
+        detalleReconstruido: true,
+      }));
+    }
+  }
 
   return rows.map((r) => ({
     idpago: r.idpago,

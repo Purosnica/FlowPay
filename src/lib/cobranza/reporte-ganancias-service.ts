@@ -211,6 +211,7 @@ export async function obtenerReporteGanancias(
     totalComision: sim.totalComision,
     gananciaNeta,
     margenPct: margenPct(gananciaNeta, sim.totalIngresoEmpresa),
+    ...(sim.detalleReconstruido ? { detalleReconstruido: true } : {}),
     porGestor,
     porTramoMora,
     porGestorTramo,

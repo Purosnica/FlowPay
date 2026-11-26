@@ -361,6 +361,8 @@ export interface DetallePagoLiquidacion {
   diasMora: number;
   idgestor: number | null;
   nombreGestor: string | null;
+  /** Indica que el detalle se reconstruyó porque faltaba el snapshot guardado. */
+  detalleReconstruido?: boolean;
   porcentajeRecuperacion: number;
   ingresoEmpresa: number;
   porcentajeComisionCobrador: number;
@@ -375,6 +377,8 @@ export interface SimulacionLiquidacion {
   totalIngresoEmpresa: number;
   totalComision: number;
   cantidadPagos: number;
+  /** El reporte tuvo que reconstruir pagos porque faltaba el snapshot histórico. */
+  detalleReconstruido?: boolean;
   detalle: DetallePagoLiquidacion[];
 }
 
@@ -949,6 +953,7 @@ export interface ReporteGanancias {
   totalComision: number;
   gananciaNeta: number;
   margenPct: number;
+  detalleReconstruido?: boolean;
   porGestor: ReporteGananciasGestorItem[];
   porTramoMora: ReporteGananciasTramoItem[];
   porGestorTramo: ReporteGananciasGestorTramoItem[];

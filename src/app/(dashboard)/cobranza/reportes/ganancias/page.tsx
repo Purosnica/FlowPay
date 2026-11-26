@@ -245,6 +245,12 @@ export default function ReporteGananciasPage() {
         >
           {reporte ? (
             <div className="space-y-6">
+              {reporte.detalleReconstruido && (
+                <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  El detalle histórico faltaba. Este reporte se reconstruyó con
+                  los pagos aplicados disponibles para el periodo.
+                </p>
+              )}
               <div>
                 <h2 className="mb-3 text-lg font-semibold text-dark dark:text-white">
                   Resumen financiero

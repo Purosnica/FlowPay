@@ -75,6 +75,9 @@ export const ReporteGananciasType = builder
       totalComision: t.exposeFloat('totalComision'),
       gananciaNeta: t.exposeFloat('gananciaNeta'),
       margenPct: t.exposeFloat('margenPct'),
+      detalleReconstruido: t.exposeBoolean('detalleReconstruido', {
+        nullable: true,
+      }),
       porGestor: t.field({
         type: [ReporteGananciasGestorItemType],
         resolve: (p) => p.porGestor,

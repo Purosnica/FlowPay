@@ -32,6 +32,15 @@ export function exportReporteGananciasXlsx(reporte: ReporteGanancias): void {
           { label: 'Comisiones', value: reporte.totalComision },
           { label: 'Ganancia neta', value: reporte.gananciaNeta },
           { label: 'Margen %', value: reporte.margenPct },
+          ...(reporte.detalleReconstruido
+            ? [
+                {
+                  label: 'Nota',
+                  value:
+                    'Detalle histórico reconstruido con pagos aplicados disponibles.',
+                },
+              ]
+            : []),
         ])
       },
       {
