@@ -519,3 +519,19 @@ export async function listarLotesBaja(idusuario: number, idmandante: number) {
     select: { idlote: true, codigo: true, estado: true, motivo: true, fechaEfectiva: true, nombreArchivo: true, totalRecibidos: true, totalElegibles: true, totalExitosos: true, totalRechazados: true, saldoRetirado: true, ejecutadoAt: true, createdAt: true },
   });
 }
+
+export async function obtenerArchivoOriginalBaja(idlote: number, idusuario: number) {
+  const lote = await prisma.tbl_baja_mandante_lote.findUnique({
+    where: { idlote },
+    select: { idmandante: true, nombreArchivo: true, archivoContenido: true },
+  });
+  if (!lote) throw new Error('Lote no encontrado.');
+  await requerirAccesoMandante(idusuario, lote.idmandante);
+  if (!lote.archivoContenido?.length) {
+    throw new Error('El archivo original de este lote no está disponible.');
+  }
+  return {
+    nombreArchivo: lote.nombreArchivo,
+    contenido: Buffer.from(lote.archivoContenido),
+  };
+}
