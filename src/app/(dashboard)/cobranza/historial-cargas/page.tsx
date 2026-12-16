@@ -93,7 +93,7 @@ export default function HistorialCargasPage() {
     <div className="space-y-6">
       <PageHeader
         title="Historial de cargas"
-        description="Registro de importaciones de cartera y comparación entre cargas"
+        description="Registro de importaciones, diferencias y descargas de carteras anteriores"
         actions={
           typeof idmandante === 'number' ? (
             <PermissionGate permiso={PERMISO.CARTERA_WRITE}>
@@ -139,7 +139,7 @@ export default function HistorialCargasPage() {
                   <th className="px-4 py-2 text-right">Saldo</th>
                   <th className="px-4 py-2 text-left">Usuario</th>
                   <th className="px-4 py-2 text-right">Tiempo</th>
-                  <th className="px-4 py-2" />
+                  <th className="px-4 py-2 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,13 +177,24 @@ export default function HistorialCargasPage() {
                       {c.tiempoMs ? `${(c.tiempoMs / 1000).toFixed(1)}s` : '-'}
                     </td>
                     <td className="px-4 py-2">
-                      <button
-                        type="button"
-                        className="text-primary hover:underline"
-                        onClick={() => setIdcargaDetalle(c.idcarga)}
-                      >
-                        Ver diff
-                      </button>
+                      <div className="flex flex-wrap justify-end gap-3">
+                        <button
+                          type="button"
+                          className="text-primary hover:underline"
+                          onClick={() => setIdcargaDetalle(c.idcarga)}
+                        >
+                          Ver diff
+                        </button>
+                        {c.totalPrestamos > 0 && (
+                          <a
+                            href={`/api/cobranza/cargas/descargar?idcarga=${c.idcarga}`}
+                            className="inline-flex whitespace-nowrap rounded-md border border-primary px-2 py-1 text-xs font-medium text-primary hover:bg-primary hover:text-white"
+                            aria-label={`Descargar cartera de la carga ${c.nombreArchivo}`}
+                          >
+                            Descargar cartera
+                          </a>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
