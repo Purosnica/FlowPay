@@ -254,6 +254,35 @@ Definidos en `PERMISOS_COBRADOR`, `PERMISOS_SUPERVISOR`, `PERMISOS_GERENTE`, `PE
 | **Roles** | COBRADOR+ (cobrador solo pagos que registró; supervisor+ todos del mandante) |
 | **GraphQL** | `marcarPagoAplicado`, extracto `aplicarAutomatico` |
 
+#### `CONCILIACION_VIEW`
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Permite** | Consultar extractos bancarios, líneas y estados de conciliación |
+| **No permite** | Ejecutar conciliaciones ni administrar excepciones |
+| **Módulos** | Conciliación bancaria (`/cobranza/conciliaciones`) |
+| **Middleware / GraphQL** | `CONCILIACION_VIEW` |
+| **Roles base** | SUPERVISOR, GERENTE y ADMIN |
+
+#### `CONCILIACION_EXECUTE`
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Permite** | Ejecutar matching bancario y conciliar líneas con pagos |
+| **No permite** | Desconciliar ni resolver excepciones manuales |
+| **Módulos** | Conciliación bancaria (`/cobranza/conciliaciones`) |
+| **GraphQL** | Mutations de matching y conciliación |
+| **Roles base** | SUPERVISOR, GERENTE y ADMIN |
+
+#### `CONCILIACION_OVERRIDE`
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Permite** | Desconciliar, excluir líneas y resolver excepciones manuales |
+| **Módulos** | Conciliación bancaria (`/cobranza/conciliaciones`) |
+| **GraphQL** | Mutations de desconciliación y exclusión |
+| **Roles base** | GERENTE y ADMIN |
+
 ---
 
 ### COBRANZA — Liquidación (operativo, financiero)
